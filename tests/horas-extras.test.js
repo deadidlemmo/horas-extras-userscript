@@ -198,6 +198,69 @@ test('cadastro e consulta: padrões de diferentes secretarias', async t => {
             } finally { await contexto.close(); }
         });
 
+        for (const carga of ['06:00', '08:00', '12:00']) await t.test(`preenchimento rápido com almoço configurado na carga ${carga}`, async () => {
+            const { contexto, pagina, erros } = await abrirCenario(navegador, {
+                data: '01/10/2026', carga, entrada: '06:00', saidaAl: '12:00', retorno: '13:00', saida: '19:00'
+            });
+            try {
+                await pagina.fill('#helPadEntrada', '06:00');
+                await pagina.fill('#helPadSaidaAl', '12:00');
+                await pagina.fill('#helPadRetorno', '13:00');
+                await pagina.fill('#helPadSaida', '19:00');
+                await pagina.fill('#helDias', '09,03,12');
+                await pagina.click('#helAdicionarDias');
+                const horarios = await pagina.locator('#helLinhas tr').evaluateAll(linhas => linhas.map(linha => ({
+                    data: linha.querySelector('.hel-data').value,
+                    entrada: linha.querySelector('.hel-entrada').value,
+                    saidaAl: linha.querySelector('.hel-saida-al').value,
+                    retorno: linha.querySelector('.hel-retorno').value,
+                    saida: linha.querySelector('.hel-saida').value
+                })));
+                const porData = Object.fromEntries(horarios.map(item => [item.data, item]));
+                assert.deepEqual(porData['09/10/2026'], { data: '09/10/2026', entrada: '06:00', saidaAl: '12:00', retorno: '13:00', saida: '19:00' });
+                assert.equal(porData['03/10/2026'].saidaAl, '', 'sábado continua sem almoço presumido');
+                assert.equal(porData['03/10/2026'].retorno, '');
+                assert.equal(porData['12/10/2026'].saidaAl, '', 'feriado continua sem almoço presumido');
+                assert.equal(porData['12/10/2026'].retorno, '');
+                assert.deepEqual(erros, []);
+            } finally { await contexto.close(); }
+        });
+
+        await t.test('atalho da quinzena usa o almoço configurado para dias úteis de 08:00', async () => {
+            const { contexto, pagina, erros } = await abrirCenario(navegador, {
+                data: '01/10/2026', carga: '08:00', entrada: '06:00', saidaAl: '', retorno: '', saida: '19:00'
+            });
+            try {
+                await pagina.fill('#helPadSaidaAl', '12:00');
+                await pagina.fill('#helPadRetorno', '13:00');
+                await pagina.click('#helPrimeiraQuinzena');
+                await pagina.waitForFunction(() => document.querySelectorAll('#helLinhas tr').length === 15);
+                const horarios = await pagina.locator('#helLinhas tr').evaluateAll(linhas => Object.fromEntries(linhas.map(linha => [
+                    linha.querySelector('.hel-data').value,
+                    [linha.querySelector('.hel-saida-al').value, linha.querySelector('.hel-retorno').value]
+                ])));
+                assert.deepEqual(horarios['09/10/2026'], ['12:00', '13:00']);
+                assert.deepEqual(horarios['03/10/2026'], ['', '']);
+                assert.deepEqual(horarios['12/10/2026'], ['', '']);
+                assert.deepEqual(horarios['01/10/2026'], ['', ''], 'linha existente não é modificada pelo atalho');
+                assert.deepEqual(erros, []);
+            } finally { await contexto.close(); }
+        });
+
+        await t.test('carga 04:00 conserva o almoço padrão do preenchimento rápido', async () => {
+            const { contexto, pagina, erros } = await abrirCenario(navegador, {
+                data: '01/10/2026', entrada: '07:00', saidaAl: '11:00', retorno: '11:00', saida: '15:00'
+            });
+            try {
+                await pagina.fill('#helDias', '09');
+                await pagina.click('#helAdicionarDias');
+                const linha = pagina.locator('#helLinhas tr').filter({ has: pagina.locator('.hel-data[value="09/10/2026"]') });
+                assert.equal(await linha.locator('.hel-saida-al').inputValue(), '11:00');
+                assert.equal(await linha.locator('.hel-retorno').inputValue(), '11:00');
+                assert.deepEqual(erros, []);
+            } finally { await contexto.close(); }
+        });
+
         await t.test('desmarcar feriados preserva bloqueio explícito', async () => {
             const { contexto, pagina, posts, erros } = await abrirCenario(navegador, {
                 data: '12/10/2026', entrada: '08:00', saidaAl: '', retorno: '', saida: '17:00', he50: '09:00'
