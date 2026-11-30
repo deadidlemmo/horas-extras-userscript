@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Horas Extras - Lançamento e Consulta
 // @namespace    https://servicosead.praiagrande.sp.gov.br/
-// @version      4.6.0-beta.26
+// @version      4.6.0-beta.27
 // @description  HE variável conforme horários, consulta preventiva de datas e relatório exportável — beta para testes
 // @match        https://servicosead.praiagrande.sp.gov.br/*
 // @grant        GM_xmlhttpRequest
@@ -208,10 +208,11 @@
         window.addEventListener('storage',e=>{if(e.key===null||e.key?.startsWith(prefixoExclusoesPendentesHE())){conferidos.clear();render();}});container.addEventListener('change',()=>{if(!ativo){conferidos.clear();render();}});render();return render;
     }
 
-    // O @match usa a grafia da URL. Restringimos aqui às três páginas reais,
+    // O @match usa a grafia da URL. Restringimos aqui às páginas reais,
     // independentemente das maiúsculas em /folha/ e no nome do arquivo.
+    const caminhoAtual=(location.pathname||'').toLowerCase();
     const paginaAtual = /^\/folha\/(cadastrohoras|consultaregistro|principaldousuario)\.aspx$/
-        .exec((location.pathname || '').toLowerCase())?.[1] || '';
+        .exec(caminhoAtual)?.[1] || (/^\/folha\/(?:default\.aspx)?$/.test(caminhoAtual)?'login':'');
     if (!paginaAtual) return;
 
     let carregamentoConsulta;
@@ -221,12 +222,47 @@
         if(document.documentElement)instalar();else {const o=new MutationObserver(()=>{if(document.documentElement){o.disconnect();instalar();}});o.observe(document,{childList:true});}
         carregamentoConsulta=setTimeout(()=>document.documentElement?.classList.remove('helq-loading'),5000);
     }
-    const iniciar=()=>{try {if(consultaPagina)initConsulta();else if(paginaAtual==='cadastrohoras')initCadastro();else if(paginaAtual==='principaldousuario')initPrincipal();}finally {clearTimeout(carregamentoConsulta);document.documentElement?.classList.remove('helq-loading');}};
+    const iniciar=()=>{try {if(consultaPagina)initConsulta();else if(paginaAtual==='cadastrohoras')initCadastro();else if(paginaAtual==='principaldousuario')initPrincipal();else if(paginaAtual==='login')initLogin();}finally {clearTimeout(carregamentoConsulta);document.documentElement?.classList.remove('helq-loading');}};
     if(document.readyState==='loading'&&window.__HEL_SIMULACAO__!==true)document.addEventListener('DOMContentLoaded',iniciar,{once:true});else iniciar();
     return;
 
+    function initLogin() {
+        if(document.body?.classList.contains('hel-login-page'))return;
+        const form=document.getElementById('form1');
+        const registro=document.getElementById('nome'),senha=document.getElementById('senha'),entrar=document.getElementById('LoginButton');
+        const painel=registro?.closest('table')?.parentElement;
+        if(!form||!registro||!senha||!entrar||!painel||![registro,senha,entrar,painel].every(el=>form.contains(el)))return;
+
+        const style=document.createElement('style');
+        style.textContent=`
+            body.hel-login-page{margin:0;min-height:100vh;background:#f4f7f9;color:#263747;font:14px/1.5 Arial,Helvetica,sans-serif}
+            body.hel-login-page *{box-sizing:border-box}
+            body.hel-login-page #form1.hel-login-form{width:min(480px,calc(100% - 32px));height:auto!important;min-height:0;margin:clamp(24px,8vh,80px) auto 0;padding:28px 32px;background:#fff;border:1px solid #bdcbd7;border-top:4px solid #2f5d86;box-shadow:0 8px 24px rgba(34,56,76,.08)}
+            body.hel-login-page #form1 .hel-login-panel{height:auto!important;text-align:left!important}
+            body.hel-login-page #form1 .hel-login-panel>br{display:none}
+            body.hel-login-page #form1 .hel-login-panel>.style1{display:block;margin:0 0 22px;text-align:center;color:#22384c;font:700 24px/1.3 Arial,Helvetica,sans-serif}
+            body.hel-login-page #form1 .hel-login-panel>table{width:100%!important;max-width:none;border-collapse:collapse;table-layout:auto}
+            body.hel-login-page #form1 .hel-login-panel td{width:auto!important;padding:7px 4px;vertical-align:middle}
+            body.hel-login-page #form1 .hel-login-panel td:first-child{width:105px!important;font-weight:600}
+            body.hel-login-page #nome,body.hel-login-page #senha{display:block;width:100%;min-width:0;padding:10px 12px;border:1px solid #aebdca;border-radius:3px;background:#fff;color:#24384a;font:inherit;text-align:left!important}
+            body.hel-login-page #nome:focus-visible,body.hel-login-page #senha:focus-visible,body.hel-login-page #LoginButton:focus-visible{outline:2px solid #2f5d86;outline-offset:2px}
+            body.hel-login-page #LoginButton{width:100%;padding:10px 16px;border:1px solid #244b6d;border-radius:3px;background:#2f5d86;color:#fff;font:700 14px Arial,Helvetica,sans-serif;cursor:pointer}
+            body.hel-login-page #LoginButton:hover{background:#244b6d}
+            body.hel-login-page .hel-login-footer{width:min(480px,calc(100% - 32px));margin:16px auto 28px}
+            body.hel-login-page .hel-login-footer .hel-creditos{margin:0}
+            @media(max-width:480px){body.hel-login-page #form1.hel-login-form{padding:22px 18px}body.hel-login-page #form1 .hel-login-panel td:first-child{width:80px!important}body.hel-login-page #form1 .hel-login-panel>.style1{font-size:21px}}
+        `;
+        document.head.appendChild(style);
+        document.body.classList.add('hel-login-page');
+        form.classList.add('hel-login-form');
+        painel.classList.add('hel-login-panel');
+        const rodape=document.createElement('div');rodape.className='hel-login-footer';form.after(rodape);
+        inserirCreditosHE(rodape);
+    }
+
     function initPrincipal() {
-        if (document.getElementById('hel-home')) return;
+        const existente=document.getElementById('hel-home');
+        if(existente){inserirCreditosHE(existente);return;}
         const form = document.getElementById('form1');
         const cadastro = document.getElementById('HyperLink1');
         const consulta = document.getElementById('HyperLink3');
@@ -260,6 +296,7 @@
         menuOriginal.before(app);
         document.head.appendChild(style);
         menuOriginal.style.display = 'none';
+        inserirCreditosHE(app);
     }
 
     function duracaoRetornadaValida(v) {
@@ -3963,7 +4000,7 @@
                 heRetornada: tr.dataset.preview === '1' ? formatarSegundos(Number(tr.dataset.total || 0)) : null,
                 registroExistente: cadastrado || null, conferenciaConsulta: tr.dataset.conferenciaConsulta || '', registroVerificado: tr.dataset.registroVerificado ? JSON.parse(tr.dataset.registroVerificado) : null, status: tr.querySelector('.hel-status').textContent };
         });
-        const dados = { versao: '4.6.0-beta.26', simulacao: MODO_SIMULACAO, exportadoEm: new Date().toISOString(),
+        const dados = { versao: '4.6.0-beta.27', simulacao: MODO_SIMULACAO, exportadoEm: new Date().toISOString(),
             contextoAtual: metaAuditoriaAtual(), contextoAuditoria: auditoriaMeta, consultaConfirmada,
             contextoConsulta: consultaContexto, recuperacoesRascunhos: listarRecuperacoesHE(infoServidor()?.rf??null), exclusoesPendentes: infoServidor()?listarExclusoesPendentesHE(infoServidor().rf):[], exclusoesPainel: [...lerHistoricoExclusoes(),...exclusoesPainel], inclusoesPendentes: infoServidor()?listarOperacoesHE(infoServidor().rf):[], calendario: { ano: mesAnoHoras().ano, resumo: resumoConsultaCalendario(mesAnoHoras().ano), fonte: 'https://brasilapi.com.br/api/feriados/v1/' + mesAnoHoras().ano, respostaRecebidaEm: consultasCalendario.get(mesAnoHoras().ano)?.em || null, somenteAvisos: !bloquearFeriadosNacionais(), bloquearFeriadosNacionais: bloquearFeriadosNacionais(), referenciasLocaisConferidasEm: '2026-10-04', avisos: linhas.map(l => ({ data: l.data, aviso: avisoCalendario(l.data) })).filter(l => l.aviso) }, linhas, auditoria };
         dados.avisosHistorico=[...avisosHistoricoHE];if(avisosHistoricoHE.length)mensagem('warning','Relatório exportado com os dados válidos. '+avisosHistoricoHE.length+' registro(s) do histórico não puderam ser lidos e foram preservados.');
@@ -5074,7 +5111,7 @@
     renderAuditoria();
     atualizarAvisoRascunho();
 
-    console.log('[HE Lote] Versão 4.6 beta 26 carregada.' + (MODO_SIMULACAO ? ' MODO SIMULAÇÃO.' : ''));
+    console.log('[HE Lote] Versão 4.6 beta 27 carregada.' + (MODO_SIMULACAO ? ' MODO SIMULAÇÃO.' : ''));
     }
 
     // ---------------------------------------------------------------------
@@ -5683,7 +5720,7 @@
             <div class="helq-header">
                 <div>
                     <h1>Consulta de Horas Extras</h1>
-                    <div class="helq-subtitle">Consulta, conferência e exclusão por lançamento · <strong>v4.6 beta 26</strong></div>
+                    <div class="helq-subtitle">Consulta, conferência e exclusão por lançamento · <strong>v4.6 beta 27</strong></div>
                 </div>
                 <a class="helq-back" href="${voltarHref}">← Voltar</a>
             </div>
@@ -6236,7 +6273,7 @@
         iniciarMelhoriasConsulta();
         conferirExclusaoAnterior();
 
-        console.log(`[HE Consulta] Versão 4.6 beta 26 carregada. ${registros.length} lançamento(s) renderizado(s).`);
+        console.log(`[HE Consulta] Versão 4.6 beta 27 carregada. ${registros.length} lançamento(s) renderizado(s).`);
     }
 
 })();

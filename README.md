@@ -1,6 +1,6 @@
 # Horas Extras — lançamento e consulta
 
-![Tampermonkey](https://img.shields.io/badge/Userscript-Tampermonkey-161b22?style=for-the-badge&logo=tampermonkey&logoColor=9cdd64) ![Versão](https://img.shields.io/badge/versão-4.6.0--beta.26-6e9f43?style=for-the-badge)
+![Tampermonkey](https://img.shields.io/badge/Userscript-Tampermonkey-161b22?style=for-the-badge&logo=tampermonkey&logoColor=9cdd64) ![Versão](https://img.shields.io/badge/versão-4.6.0--beta.27-6e9f43?style=for-the-badge)
 
 Userscript criado por **Nilson Cruz** para tornar mais simples o cadastro e a conferência de horas extras no navegador. É um complemento independente: os registros oficiais continuam no sistema original.
 
@@ -9,6 +9,7 @@ Userscript criado por **Nilson Cruz** para tornar mais simples o cadastro e a co
 - Prepara vários dias de horas extras em um único lote e mostra o cálculo antes do envio.
 - Organiza a página inicial com acesso ao Cadastro, à Consulta e à alteração de senha.
 - Reconhece a página inicial, o cadastro e a consulta mesmo quando `/folha/` ou o nome do arquivo mudam entre letras maiúsculas e minúsculas.
+- Padroniza a apresentação da página de login e acrescenta o rodapé de autoria nela e na página inicial, preservando os campos e o envio do formulário oficial.
 - Permite escolher a carga horária do formulário oficial: 04:00, 06:00, 08:00 ou 12:00.
 - No preenchimento rápido, copia o intervalo de almoço configurado nos campos de horário padrão para dias úteis em todas as cargas. Em cargas diferentes de 04:00, deixa o almoço vazio enquanto os campos padrão não formarem um intervalo válido.
 - Em dias úteis com quatro marcações e carga 04:00, mantém o cálculo e a adaptação técnica de horários já usados, sem impor teto de 4 horas extras.
@@ -26,7 +27,7 @@ Userscript criado por **Nilson Cruz** para tornar mais simples o cadastro e a co
 2. Abra [o arquivo do userscript](Horas_Extras_v4_6_BETA.user.js) e cole o conteúdo no script já instalado no Tampermonkey. Se for a primeira instalação, crie um novo script.
 3. Salve e acesse a página de cadastro ou consulta de horas extras com sua própria conta.
 
-O `@match` permite variações de maiúsculas nos endereços do domínio oficial. O código só inicia nas páginas de cadastro, consulta e principal; a página de login não é modificada. Ele não fornece acesso ao sistema nem substitui a autenticação.
+O `@match` permite variações de maiúsculas nos endereços do domínio oficial. O código só inicia nas páginas de login, principal, cadastro e consulta. Os links da página inicial continuam usando os endereços fornecidos pelo próprio sistema. O script não fornece acesso ao sistema nem substitui a autenticação.
 
 ## Situação e cuidados
 
@@ -46,7 +47,7 @@ O código publicado omite o número funcional e o telefone pessoal presentes no 
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| [`Horas_Extras_v4_6_BETA.user.js`](Horas_Extras_v4_6_BETA.user.js) | Userscript 4.6.0-beta.26 |
+| [`Horas_Extras_v4_6_BETA.user.js`](Horas_Extras_v4_6_BETA.user.js) | Userscript 4.6.0-beta.27 |
 | [`tests/horas-extras.test.js`](tests/horas-extras.test.js) | Testes automatizados do cadastro e da consulta |
 
 ## Autoria

@@ -18,24 +18,38 @@ test('endereços com maiúsculas diferentes iniciam apenas as páginas do sistem
         '<a id="HyperLink1" href="CadastroHoras.aspx">Cadastrar Horas Extras</a>' +
         '<a id="HyperLink3" href="ConsultaRegistro.aspx">Consulta por Registro</a>' +
         '<a id="HyperLink8" href="AlterarSenha.aspx">Alterar Senha</a></p></form></body></html>';
+    const principalMinusculo = principal.replace('CadastroHoras.aspx', 'cadastrohoras.aspx')
+        .replace('ConsultaRegistro.aspx', 'consultaregistro.aspx').replace('AlterarSenha.aspx', 'alterarsenha.aspx');
+    const login = '<!doctype html><html><body><form id="form1" method="post" action="./" style="height:455px">' +
+        '<input type="hidden" name="__VIEWSTATE" value="estado"><input type="hidden" name="__EVENTVALIDATION" value="evento">' +
+        '<div style="text-align:center;height:450px"><br><span class="style1">SISTEMA DE CONTROLE DE HORAS EXTRAS</span><br>' +
+        '<table class="style2" align="center"><tr><td>Registro:</td><td><input name="nome" id="nome"></td></tr>' +
+        '<tr><td>Senha:</td><td><input name="senha" id="senha" type="password"></td></tr>' +
+        '<tr><td></td><td><input type="submit" name="LoginButton" value="Entrar" id="LoginButton"></td></tr>' +
+        '</table></div></form></body></html>';
     try {
         for (const caso of [
-            { caminho: '/folha/principaldousuario.aspx', html: principal, app: '#hel-home' },
+            { caminho: '/folha/principaldousuario.aspx', html: principalMinusculo, app: '#hel-home' },
             { caminho: '/Folha/PrincipalDoUsuario.aspx?origem=login', html: principal, app: '#hel-home' },
             { caminho: '/FOLHA/PRINCIPALDOUSUARIO.ASPX', html: principal, app: '#hel-home' },
             { caminho: '/folha/consultaregistro.aspx', html: consulta(), app: '#helq-app' },
             { caminho: '/Folha/ConsultaRegistro.aspx', html: consulta(), app: '#helq-app' },
             { caminho: '/folha/cadastrohoras.aspx', html: cadastro(), app: '#hel-app' },
             { caminho: '/Folha/CadastroHoras.aspx', html: cadastro(), app: '#hel-app' },
-            { caminho: '/folha/', html: principal, app: null },
+            { caminho: '/folha/', html: login, app: 'body.hel-login-page' },
+            { caminho: '/Folha/', html: login, app: 'body.hel-login-page' },
+            { caminho: '/FOLHA/DEFAULT.ASPX', html: login, app: 'body.hel-login-page' },
             { caminho: '/outro/PrincipalDoUsuario.aspx', html: principal, app: null }
         ]) {
             const contexto = await navegador.newContext({ locale: 'pt-BR' });
             const pagina = await contexto.newPage(), erros = [];
             pagina.on('pageerror', erro => erros.push(erro.message));
-            await pagina.route(/^https:\/\/servicosead\.praiagrande\.sp\.gov\.br\//i, rota => rota.fulfill({
-                status: 200, contentType: 'text/html', body: caso.html
-            }));
+            await pagina.route(/^https:\/\/servicosead\.praiagrande\.sp\.gov\.br\//i, rota => {
+                const caminho = new URL(rota.request().url()).pathname.toLowerCase();
+                const body = caso.app === '#hel-home' && caminho.endsWith('/cadastrohoras.aspx') ? cadastro()
+                    : caso.app === '#hel-home' && caminho.endsWith('/consultaregistro.aspx') ? consulta() : caso.html;
+                return rota.fulfill({ status: 200, contentType: 'text/html', body });
+            });
             await pagina.route('https://brasilapi.com.br/api/feriados/v1/**', rota => rota.fulfill({
                 status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '[]'
             }));
@@ -43,7 +57,45 @@ test('endereços com maiúsculas diferentes iniciam apenas as páginas do sistem
                 await pagina.goto('https://servicosead.praiagrande.sp.gov.br' + caso.caminho);
                 await pagina.addScriptTag({ content: script });
                 if (caso.app) assert.equal(await pagina.locator(caso.app).count(), 1, caso.caminho);
-                else assert.equal(await pagina.locator('#hel-home, #hel-app, #helq-app').count(), 0, caso.caminho);
+                else assert.equal(await pagina.locator('#hel-home, #hel-app, #helq-app, body.hel-login-page').count(), 0, caso.caminho);
+                if (caso.app === '#hel-home') {
+                    for (const [novo, original] of [['helHomeCadastro','HyperLink1'],['helHomeConsulta','HyperLink3'],['helHomeSenha','HyperLink8']]) {
+                        assert.equal(await pagina.locator('#' + novo).getAttribute('href'),
+                            await pagina.locator('#' + original).evaluate(el => el.href), 'link original mantido: ' + novo);
+                    }
+                    assert.equal(await pagina.locator('#hel-home .hel-creditos').count(), 1, 'rodapé na página inicial');
+                }
+                if (caso.app === 'body.hel-login-page') {
+                    assert.equal(await pagina.locator('.hel-login-footer .hel-creditos').count(), 1, 'rodapé na página de login');
+                    assert.equal(await pagina.locator('#form1').getAttribute('action'), './', 'ação oficial preservada');
+                    assert.equal(await pagina.locator('#nome').getAttribute('name'), 'nome');
+                    assert.equal(await pagina.locator('#senha').getAttribute('type'), 'password');
+                }
+                if (caso.caminho === '/folha/principaldousuario.aspx') {
+                    await pagina.click('#helHomeCadastro');
+                    assert.equal(new URL(pagina.url()).pathname, '/folha/cadastrohoras.aspx');
+                    await pagina.addScriptTag({ content: script });
+                    assert.equal(await pagina.locator('#hel-app').count(), 1, 'link de cadastro em minúsculas');
+                    await pagina.goto('https://servicosead.praiagrande.sp.gov.br' + caso.caminho);
+                    await pagina.addScriptTag({ content: script });
+                    await pagina.click('#helHomeConsulta');
+                    assert.equal(new URL(pagina.url()).pathname, '/folha/consultaregistro.aspx');
+                    await pagina.addScriptTag({ content: script });
+                    assert.equal(await pagina.locator('#helq-app').count(), 1, 'link de consulta em minúsculas');
+                }
+                if (caso.caminho === '/folha/') {
+                    await pagina.fill('#nome', '123456');
+                    await pagina.fill('#senha', 'senha-de-teste');
+                    const [pedido] = await Promise.all([
+                        pagina.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/folha/'),
+                        pagina.click('#LoginButton')
+                    ]);
+                    const dados = new URLSearchParams(pedido.postData());
+                    assert.equal(dados.get('nome'), '123456');
+                    assert.equal(dados.get('senha'), 'senha-de-teste');
+                    assert.equal(dados.get('LoginButton'), 'Entrar');
+                    assert.equal(dados.get('__VIEWSTATE'), 'estado');
+                }
                 assert.deepEqual(erros, [], caso.caminho);
             } finally { await contexto.close(); }
         }
