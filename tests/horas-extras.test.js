@@ -9,6 +9,47 @@ const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Ag
 const opcoes = (valores, selecionado) => valores.map(valor => `<option value="${valor}"${valor === selecionado ? ' selected' : ''}>${valor}</option>`).join('');
 const campo = (id, valor = '') => `<input id="${id}" name="${id}" value="${valor}">`;
 
+test('endereços com maiúsculas diferentes iniciam apenas as páginas do sistema', async () => {
+    assert.match(script, /^\/\/ @match\s+https:\/\/servicosead\.praiagrande\.sp\.gov\.br\/\*$/m,
+        'o Tampermonkey deve carregar o script antes da verificação de maiúsculas no código');
+    const edge = process.env.HE_BROWSER_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+    const navegador = await chromium.launch(fs.existsSync(edge) ? { headless: true, executablePath: edge } : { headless: true });
+    const principal = '<!doctype html><html><body><form id="form1"><p>' +
+        '<a id="HyperLink1" href="CadastroHoras.aspx">Cadastrar Horas Extras</a>' +
+        '<a id="HyperLink3" href="ConsultaRegistro.aspx">Consulta por Registro</a>' +
+        '<a id="HyperLink8" href="AlterarSenha.aspx">Alterar Senha</a></p></form></body></html>';
+    try {
+        for (const caso of [
+            { caminho: '/folha/principaldousuario.aspx', html: principal, app: '#hel-home' },
+            { caminho: '/Folha/PrincipalDoUsuario.aspx?origem=login', html: principal, app: '#hel-home' },
+            { caminho: '/FOLHA/PRINCIPALDOUSUARIO.ASPX', html: principal, app: '#hel-home' },
+            { caminho: '/folha/consultaregistro.aspx', html: consulta(), app: '#helq-app' },
+            { caminho: '/Folha/ConsultaRegistro.aspx', html: consulta(), app: '#helq-app' },
+            { caminho: '/folha/cadastrohoras.aspx', html: cadastro(), app: '#hel-app' },
+            { caminho: '/Folha/CadastroHoras.aspx', html: cadastro(), app: '#hel-app' },
+            { caminho: '/folha/', html: principal, app: null },
+            { caminho: '/outro/PrincipalDoUsuario.aspx', html: principal, app: null }
+        ]) {
+            const contexto = await navegador.newContext({ locale: 'pt-BR' });
+            const pagina = await contexto.newPage(), erros = [];
+            pagina.on('pageerror', erro => erros.push(erro.message));
+            await pagina.route(/^https:\/\/servicosead\.praiagrande\.sp\.gov\.br\//i, rota => rota.fulfill({
+                status: 200, contentType: 'text/html', body: caso.html
+            }));
+            await pagina.route('https://brasilapi.com.br/api/feriados/v1/**', rota => rota.fulfill({
+                status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '[]'
+            }));
+            try {
+                await pagina.goto('https://servicosead.praiagrande.sp.gov.br' + caso.caminho);
+                await pagina.addScriptTag({ content: script });
+                if (caso.app) assert.equal(await pagina.locator(caso.app).count(), 1, caso.caminho);
+                else assert.equal(await pagina.locator('#hel-home, #hel-app, #helq-app').count(), 0, caso.caminho);
+                assert.deepEqual(erros, [], caso.caminho);
+            } finally { await contexto.close(); }
+        }
+    } finally { await navegador.close(); }
+});
+
 function cadastro(parametros = new URLSearchParams(), calculado = false, cenario = {}) {
     const carga = parametros.get('DropDownList2') || '04:00';
     return `<!doctype html><html><body><form id="form1" action="CadastroHoras.aspx">
